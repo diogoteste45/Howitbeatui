@@ -63,8 +63,6 @@ jobs:
         run: |
           LIB=$(find extracted -path '*/FIFA10Recomp-Android/android/app/src/main/jniLibs/arm64-v8a/librexgpu-xenos-renut.so' -print -quit)
           test -n "$LIB"
-          command -v clang
-          command -v ld.lld
           python3 tools/patch_renut_dispatch.py "$LIB"
           readelf -lW "$LIB"
       - name: Build APK
