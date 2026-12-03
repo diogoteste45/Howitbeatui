@@ -26,3 +26,7 @@ target_include_directories(
 )
 target_link_libraries(rexppc PUBLIC rexbase)
 rexglue_add_version_resource(rexppc DESCRIPTION "ReXGlue PPC runtime")
+
+if(ANDROID)
+  target_link_libraries(rexppc PRIVATE log)
+endif()
