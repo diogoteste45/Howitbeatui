@@ -16,23 +16,10 @@ STUB = 0x23ccb0
 SHIFT = 0x4000
 
 def build_payload():
-    with tempfile.TemporaryDirectory() as d:
-        obj = Path(d)/'dispatch.o'
-        elf = Path(d)/'dispatch.elf'
-        subprocess.run(['clang','--target=aarch64-linux-gnu','-c',str(Path(__file__).with_name('renut_dispatch.S')),'-o',str(obj)],check=True)
-        subprocess.run(['ld.lld','-m','aarch64elf','-Ttext=0x23ccb0','--entry=renut_create_device_checked',
-            '--defsym=gdpa_slot=0x3de430','--defsym=bda_slot=0x3de638',
-            '--defsym=destroy_slot=0x3de350','--defsym=custom_handle=0x288ce0',
-            '--defsym=log_print=0x239580',str(obj),'-o',str(elf)],check=True)
-        b = elf.read_bytes()
-        shoff = struct.unpack_from('<Q', b, 40)[0]
-        es, n, si = struct.unpack_from('<HHH',b,58)
-        sections = [struct.unpack_from('<II4QII2Q',b,shoff+i*es) for i in range(n)]
-        st = sections[si]
-        strings = b[st[4]:st[4]+st[5]]
-        s = next(s for s in sections if strings[s[0]:].split(b'\0',1)[0] == b'.text')
-        assert s[3] == STUB
-        return b[s[4]:s[4]+s[5]]
+    # Assembled from renut_dispatch.S with clang --target=aarch64-linux-gnu
+    # and ld.lld at 0x23ccb0; load_device=0x1cc014, other symbols below.
+    # Validated with llvm-objdump against the original SHA-pinned ELF.
+    return bytes.fromhex('fd7bbda9fd030091f35301a9f51300f9f30303aac90500b4280440f90abd9652ca73a772480500b40b0140b97f010a6b60000054080540f9fbffff170b1140b96b04003420013fd6e0040035750240f9f50300b4140d00d0881a42f9c80200b4e00315aac03cfe97080d00d0001d43f9c00000b5881a42f9e00315aac103001000013fd6800100b4080d00d0001d03f9e30300aa68020090047146f98000805281030010c20300300af2ff97000080520d000014080d00d008a941f9880000b4e00315aae1031faa00013fd67f0200f9c0008052e101001082030070fdf1ff97e0008012f51340f9f35341a9fd7bc3a8c0035fd6766b476574427566666572446576696365416464726573734b4852004649464131302d52454e555400566f6c6b20646576696365206469737061746368206c6f616465643a204244413d257020637573746f6d3d25700052654e555420726571756972657320656e61626c6564206275666665724465766963654164647265737320616e642056756c6b616e2064657669636520646973706174636800')
 
 def patch(original: bytes, payload: bytes) -> bytes:
     assert hashlib.sha256(original).hexdigest() == ORIGINAL_SHA, 'unexpected ReNUT input'
