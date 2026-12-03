@@ -1,0 +1,9 @@
+[submodule "thirdparty/DirectX-Headers"]
+	path = thirdparty/DirectX-Headers
+	url = https://github.com/microsoft/DirectX-Headers.git
+[submodule "thirdparty/DLSS"]
+	path = thirdparty/DLSS
+	url = https://github.com/NVIDIA/DLSS.git
+[submodule "thirdparty/FidelityFX-SDK"]
+	path = thirdparty/FidelityFX-SDK
+	url = https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK.git

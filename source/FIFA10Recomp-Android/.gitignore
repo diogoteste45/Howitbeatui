@@ -1,0 +1,80 @@
+# Allow-list: everything is ignored unless listed below, so none of EA's files (the disc's executables
+# and data, section dumps, the PS3 data, the recompiled game code, mod output, release builds) or
+# anything personal (logs, settings, signing keys) can be committed by accident.
+/*
+!/.gitignore
+!/.gitmodules
+!/README.md
+!/VERSION
+!/patches/
+!/tools/
+!/server/
+!/launcher/
+!/mods/
+!/game/
+!/thirdparty/
+!/dist/
+!/android/
+!/android/app/
+!/android/app/src/
+!/android/app/src/main/
+!/android/app/src/main/java/
+!/android/app/src/main/java/**
+
+# generic
+__pycache__/
+*.pyc
+*.log
+*.bak
+*.tmp
+
+# dist: the players' README only (builds and the bundled Python are made by tools\make_zip.ps1)
+/dist/*
+!/dist/README.txt
+
+# game: the project, not its build or the files made from the disc
+/game/*
+!/game/CMakeLists.txt
+!/game/CMakePresets.json
+!/game/*.toml
+!/game/run.ps1
+!/game/src/
+!/game/regpu-plugin/
+!/game/res/
+# (game/assets: the disc's .xex files; game/generated: rexglue codegen output from them; game/out: builds)
+/game/res/*
+!/game/res/fifa10.rc
+!/game/res/fifadllzf.rc
+!/game/res/regpu.rc
+!/game/res/version_info.rc
+!/game/res/version.h.in
+
+# launcher: the code (header.jpg, launcher.ico and the Discord art come from the game's art)
+/launcher/*
+!/launcher/*.cs
+!/launcher/build.ps1
+
+# mods: the builder (out/, work/ and the text-change reports are made from the game files; the PS3
+# controller icon is EA's art)
+/mods/*
+!/mods/*.py
+
+# server: the code (logs hold players' names and addresses; the name tables are generated from your
+# fifadllzf.xex by server/tools_*.py)
+/server/logs/
+/server/fifa10_*.txt
+
+# tools: renderdoc/ holds RenderDoc itself
+/tools/renderdoc/*
+!/tools/renderdoc/*.py
+
+# thirdparty: ReGPU (vendored, MIT); DirectX-Headers, DLSS and FidelityFX-SDK are submodules
+/thirdparty/*
+!/thirdparty/ReGPU/
+
+# Android build outputs, local SDK configuration, and generated native binaries
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/app/src/main/jniLibs/

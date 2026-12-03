@@ -1,0 +1,671 @@
+# Hooks into fifadllzf.xex (host side: src/game_hooks.h).
+
+# --- Fix: front-end worker runs before the session manager exists -----------
+# sub_82A4F768 is called every front-end frame (from sub_82A37A18). It reads
+# app->manager (app+100, via accessor sub_829E80D8) and then manager+0x11158
+# unconditionally. The manager is only created by the boot flow state
+# (sub_82A35528, after the boot flow's message-65 result), which arrives a few
+# frames after the first front-end update. With a null manager the read faults
+# (guest 0x00011158). Skip the worker for that frame instead; the game's own
+# message-43 handler (sub_82A72DD8) does the same null check.
+[[midasm_hook]]
+address = 0x82A4F780          # right after `bl sub_829E80D8` (r3 = manager)
+name = "Fix_SkipWorkerWithoutManager"
+registers = ["r3"]
+jump_address_on_true = 0x82A4FC04   # function epilogue
+
+# --- Fix: WebOffer Title/Text getters return null without a downloaded offer ---------------
+# (see Fix_WebOfferNullString in src/game_hooks.h). Hooked at each getter's return point.
+[[midasm_hook]]
+address = 0x8294A710          # sub_8294A6F0 (Title) epilogue, r3 = result
+name = "Fix_WebOfferNullString"
+registers = ["r3"]
+
+[[midasm_hook]]
+address = 0x8294A768          # sub_8294A720 (Text) epilogue, r3 = result
+name = "Fix_WebOfferNullString"
+registers = ["r3"]
+
+# --- Fix: online "Downloading squads" never finishes -----------------------------------------
+# sub_8297CDA8 (RosterManagerConcrete, OSDK_ROSTER config loaded) asks the roster store whether
+# ROSTER_VER is installed; the answer is in r3 at the `clrlwi. r11,r3,24` after that bctrl.
+# False starts a roster download from EA's (dead) servers. See Fix_RosterIsCurrent.
+[[midasm_hook]]
+address = 0x8297CED0
+name = "Fix_RosterIsCurrent"
+registers = ["r3"]
+
+# --- Online diagnostics (generic probes, src/probes.cpp; active with FIFA10_PROBES=1) ---------
+# LoginStateConnect::Process (sub_8294C820): state at 60(this), just loaded into r11.
+[[midasm_hook]]
+address = 0x8294C830
+name = "Probe0"
+registers = ["r11", "r3", "r4"]
+
+# LoginStateConnect logger calls: Log(level=r4, msg=r5) through target r11.
+
+
+
+# DirtySock NetConn update (sub_82C2BAD8): state at 336(this), just loaded into r11.
+[[midasm_hook]]
+address = 0x82C2BB3C
+name = "Probe4"
+registers = ["r11", "r31", "r3"]
+
+# NetConn status fourcc stores (stw r11,344(r31)).
+[[midasm_hook]]
+address = 0x82C2BB84
+name = "Probe5"
+registers = ["r11", "r31", "r3"]
+
+[[midasm_hook]]
+address = 0x82C2BC8C
+name = "Probe5"
+registers = ["r11", "r31", "r3"]
+
+[[midasm_hook]]
+address = 0x82C2BCC8
+name = "Probe5"
+registers = ["r11", "r31", "r3"]
+
+[[midasm_hook]]
+address = 0x82C2BD50
+name = "Probe5"
+registers = ["r11", "r31", "r3"]
+
+[[midasm_hook]]
+address = 0x82C2BE14
+name = "Probe5"
+registers = ["r11", "r31", "r3"]
+
+[[midasm_hook]]
+address = 0x82C2BF90
+name = "Probe5"
+registers = ["r11", "r31", "r3"]
+
+# ConnectionManagerConcrete::StartLogin (sub_829541B8) entry.
+[[midasm_hook]]
+address = 0x829541B8
+name = "Probe6"
+registers = ["r3", "r4", "r5"]
+
+# ConnectionManagerConcrete::Login (sub_829545A8) entry.
+[[midasm_hook]]
+address = 0x829545A8
+name = "Probe7"
+registers = ["r3", "r4", "r5"]
+
+# LoginStateConnect::onBlazeStateChange (sub_828F2430) entry.
+[[midasm_hook]]
+address = 0x828F2430
+name = "Probe8"
+registers = ["r3", "r4", "r5"]
+
+
+# StartLogin logger call: r6 = server name, r7 = port, r8 = environment string
+[[midasm_hook]]
+address = 0x82954250
+name = "Probe11"
+registers = ["r6", "r7", "r8"]
+
+# LoginStateCheckUser::Process (sub_829207B0) logger calls: r5 = message
+[[midasm_hook]]
+address = 0x829207D4
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920800
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8292082C
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8292084C
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8292085C
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8292089C
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829208BC
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829208DC
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920904
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8292091C
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920958
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920980
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920998
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829209BC
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829209F4
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920A10
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920A2C
+name = "Probe12"
+registers = ["r4", "r5", "r11"]
+
+# LoginStateLoadConfig::Process (sub_829A1B60) logger calls: r5 = message
+[[midasm_hook]]
+address = 0x829A1BAC
+name = "Probe13"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829A1BC8
+name = "Probe13"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829A1BF0
+name = "Probe13"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829A1C10
+name = "Probe13"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829A1C5C
+name = "Probe13"
+registers = ["r4", "r5", "r11"]
+
+# LoginStateIsp::Start entry
+[[midasm_hook]]
+address = 0x828F2630
+name = "Probe10"
+registers = ["r3", "r4", "r5"]
+
+# LoginStateCheckUser::Start entry
+[[midasm_hook]]
+address = 0x828F23E8
+name = "Probe14"
+registers = ["r3", "r4", "r5"]
+
+# UI data lookup sub_836C8098(this, name r4, r5): crashes in the match lobby; log the name.
+[[midasm_hook]]
+address = 0x836C8098
+name = "Probe15"
+registers = ["r3", "r4", "r5"]
+
+
+# --- LoginStateIsp::Process (sub_82920A40) ---
+[[midasm_hook]]
+address = 0x82920A94
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920AC4
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920AF8
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920B0C
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920B2C
+name = "Probe2"
+registers = ["r3", "r31", "r30"]
+
+[[midasm_hook]]
+address = 0x82920B50
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920B7C
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920B98
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920BCC
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920BF4
+name = "Probe2"
+registers = ["r3", "r31", "r30"]
+
+[[midasm_hook]]
+address = 0x82920C2C
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920C68
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920C7C
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920C94
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920CC0
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920CE8
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920D10
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920D3C
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920D74
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82920D94
+name = "Probe1"
+registers = ["r4", "r5", "r11"]
+
+
+# Every other login state Start(): P3 logs the object's vtable (identifies the state class).
+# LoginStateConnect::Start
+[[midasm_hook]]
+address = 0x828F2520
+name = "Probe3"
+registers = ["r3", "r4", "r5"]
+
+# LoginStatevt823BB430::Start
+[[midasm_hook]]
+address = 0x828F2738
+name = "Probe3"
+registers = ["r3", "r4", "r5"]
+
+# LoginStateLogin::Start
+[[midasm_hook]]
+address = 0x828F2C60
+name = "Probe3"
+registers = ["r3", "r4", "r5"]
+
+# LoginStatevt823BB588::Start
+[[midasm_hook]]
+address = 0x828F2D98
+name = "Probe3"
+registers = ["r3", "r4", "r5"]
+
+# LoginStateLogout::Start
+[[midasm_hook]]
+address = 0x8294D298
+name = "Probe3"
+registers = ["r3", "r4", "r5"]
+
+# LoginStateShowMaintenance::Start
+[[midasm_hook]]
+address = 0x828F2E68
+name = "Probe3"
+registers = ["r3", "r4", "r5"]
+
+# LoginStateUnsuspend::Start
+[[midasm_hook]]
+address = 0x828F2F20
+name = "Probe3"
+registers = ["r3", "r4", "r5"]
+
+
+# --- LoginStateLogin::Process + callbacks: logger calls (P9: r4=level, r5=msg, r11) ---
+[[midasm_hook]]
+address = 0x82921DA4
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82921DBC
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82921DDC
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82921DF8
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82921E0C
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82921E8C
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82921EA8
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82921EDC
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82921EF0
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82921F34
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82921FBC
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82921FDC
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82921FF4
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8292202C
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82922054
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8292206C
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8292209C
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829220CC
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829220E4
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82922114
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8292214C
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82922164
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82922194
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829221B4
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829221CC
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82922200
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8292224C
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8292229C
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829222B4
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829222E8
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829222FC
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82922314
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82922380
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8292239C
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829223EC
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8292243C
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8292245C
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82922484
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829224CC
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x828F2AD8
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x828F2B38
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x828F2A88
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x828F2A68
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x828F29D8
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x828F29F8
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x828F2A2C
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x828F29B8
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8294CD80
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8294CDD0
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x8294CDE8
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x828F28E8
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82987854
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829878A8
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x829878C0
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+[[midasm_hook]]
+address = 0x82987900
+name = "Probe9"
+registers = ["r4", "r5", "r11"]
+
+
+# --- Main menu QUIT TO DESKTOP ---------------------------------------------------------------
+# The mod unhides the demo's "Quit Demo" root menu item; its confirm popup's Yes calls the script
+# native ION_Notification.QuitDemo = sub_828A3028 (registered at 0x828A3294). See Fix_QuitToDesktop.
+[[midasm_hook]]
+address = 0x828A3028
+name = "Fix_QuitToDesktop"
+registers = ["r3"]

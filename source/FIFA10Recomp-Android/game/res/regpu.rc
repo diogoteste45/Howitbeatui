@@ -1,0 +1,5 @@
+// rexgpu-regpu.dll: version information.
+#define VI_DESCRIPTION "FIFA 10 PC ReGPU renderer (Direct3D 12)"
+#define VI_FILENAME    "rexgpu-regpu.dll"
+#define VI_FILETYPE    VFT_DLL
+#include "version_info.rc"

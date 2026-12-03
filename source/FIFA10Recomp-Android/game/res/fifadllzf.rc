@@ -1,0 +1,5 @@
+// fifa10_fifadllzf.dll: version information.
+#define VI_DESCRIPTION "FIFA 10 PC game code (recompiled fifadllzf module)"
+#define VI_FILENAME    "fifa10_fifadllzf.dll"
+#define VI_FILETYPE    VFT_DLL
+#include "version_info.rc"

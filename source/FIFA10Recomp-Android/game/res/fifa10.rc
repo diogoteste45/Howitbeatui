@@ -1,0 +1,11 @@
+// fifa10.exe: version information, and the application icon when you have one.
+#define VI_DESCRIPTION "FIFA 10 PC"
+#define VI_FILENAME    "fifa10.exe"
+#define VI_FILETYPE    VFT_APP
+#include "version_info.rc"
+
+// Application icon: Explorer, the taskbar and SDL's window class all use the first icon in the exe.
+// Built by mods/make_icons.py from the disc's dashboard art (CMake defines FIFA10_ICON when it exists).
+#ifdef FIFA10_ICON
+MAINICON ICON "fifa10.ico"
+#endif

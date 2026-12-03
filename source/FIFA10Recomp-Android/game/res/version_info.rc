@@ -1,0 +1,35 @@
+// Version information shared by FIFA 10 PC's executables (shown in Explorer's Properties > Details, and
+// read by antivirus scanners). Each target's own .rc defines VI_DESCRIPTION, VI_FILENAME and VI_FILETYPE,
+// then includes this file. The version is VERSION at the repository root (CMake writes fifa10_version.h).
+#include <winver.h>
+#include "fifa10_version.h"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION VI_VERSION
+ PRODUCTVERSION VI_VERSION
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VI_FILETYPE
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "FIFA 10 PC project"
+            VALUE "FileDescription", VI_DESCRIPTION
+            VALUE "FileVersion", VI_VERSION_STR
+            VALUE "InternalName", VI_FILENAME
+            VALUE "OriginalFilename", VI_FILENAME
+            VALUE "ProductName", "FIFA 10 PC"
+            VALUE "ProductVersion", VI_VERSION_STR
+            VALUE "LegalCopyright", "Open source: https://github.com/Chrs2324/FIFA10Recomp"
+            VALUE "Comments", "Unofficial recompiled PC port of FIFA 10 (Xbox 360); the game files come from the player's own disc."
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

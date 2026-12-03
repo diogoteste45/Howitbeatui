@@ -1,0 +1,19 @@
+# ReXGlue 0.12 manifest for the Android ARM64 port.
+# Keep the guest path expected by FIFA 10 even if the local input file is
+# named .dll; the input is still an Xbox 360 XEX image.
+[project]
+name = "fifa_rexglue"
+sdk_version = "0.12.0"
+game_root = "assets"
+hook_sources = ["src"]
+
+[entrypoint]
+file_path = "assets/default.xex"
+out_directory_path = "generated/default"
+includes = ["fifa10_overrides.toml"]
+
+[[modules]]
+guest_path = "device/harddisk0/partition1/fifadllzf.xex"
+file_path = "assets/fifadllzf.dll"
+out_directory_path = "generated/fifadllzf"
+includes = ["fifadllzf_overrides.toml", "fifadllzf_hooks.toml"]
