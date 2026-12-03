@@ -44,6 +44,21 @@ jobs:
         with:
           name: ReNUT-native-report
           path: native-report
+      - name: Patch ReNUT ARM64 Vulkan core KHR dispatch
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          p = next(Path('source').glob('*/FIFA10Recomp-Android/android/app/src/main/jniLibs/arm64-v8a/librexgpu-xenos-renut.so'))
+          b = bytearray(p.read_bytes())
+          assert hashlib.sha256(b).hexdigest() == 'cd23437a270f13b37190b9c670c771c808d5f8b5bbc9a8e91f54255f992e0a9d', 'Unexpected native library; refusing to patch'
+          off = 0x1f1614
+          code = bytes.fromhex('ff8300d1fe0300f909a840a9680f00b00b1d43f94b0000b50b0947f928649052c873a772e8ff00a9e90f00f9400540f9e123009160013fd6fe0742f8c0035fd6')
+          assert len(code) == 64 and b[0x1f1644:0x1f1648] == bytes.fromhex('00013fd6')
+          b[off:off+64] = code
+          p.write_bytes(b)
+          print('ReNUT getDeviceAddress patched: core dispatch first, KHR dispatch if core is null; no fabricated GPU addresses.')
+          PY
       - name: Build APK
         run: |
           python3 - <<'PY'
@@ -58,6 +73,11 @@ jobs:
           j = p/'java/com/falido34/fifa10recomp'
           m = j/'MainActivity.java'
           s = m.read_text()
+          s = s.replace('String savedRenderer = getSharedPreferences(PREFS, MODE_PRIVATE).getString("gpu_renderer", "renut");','String savedRenderer = "renut";')
+          s = s.replace('String[] renderers = {"Renut (experimental D3D)", "Vulkan (compatibilidade)"};', 'String[] renderers = {"ReNUT (Vulkan)"};')
+          s = s.replace('String value = position == 1 ? "vulkan" : "renut";','String value = "renut";')
+          s = s.replace('prefs.getString("gpu_renderer", "renut")','"renut"')
+          s = s.replace('Renut: caminho D3D9 nativo experimental sobre Vulkan. Vulkan: renderizador Xenia de compatibilidade.','ReNUT: renderizador nativo sobre Vulkan.')
           s = s.replace('root.setBackgroundColor(0xFF080D18);','root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF12334A, 0xFF080D18, 0xFF080D18}));')
           s = s.replace('text("FIFA 10", 32','text("FIFA 10", 42').replace('root.addView(brand);','brand.setLetterSpacing(-0.04f); root.addView(brand);').replace('RECOMP  •  ANDROID ARM64','HOWITBEATUI  /  ANDROID ARM64')
           s = s.replace('b.setTextColor(Color.WHITE);','b.setMinHeight(dp(52)); b.setTextColor(Color.WHITE);').replace('0xFF168447','0xFF087D53')
