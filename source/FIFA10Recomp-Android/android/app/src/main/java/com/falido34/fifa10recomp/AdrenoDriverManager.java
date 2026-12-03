@@ -140,7 +140,14 @@ public final class AdrenoDriverManager {
         if (!adreno) return true; // Non-Adreno GPUs use the OEM Vulkan driver unless a vendor package is explicitly provided.
         boolean adreno8xx = isAdreno8xx();
         if (adreno8xx && packageInfo.matches("(?s).*(a6xx|a7xx|adreno\\s*[67]xx).*")) return false;
-        if (!adreno8xx && packageInfo.matches("(?s).*a8xx.*")) return false;
+        // Forked Turnip packages may advertise multiple GPU families. A filename
+        // or description is not a reliable hardware compatibility test.
+        // Keep the non-Adreno gate and ARM64 ELF validation. The actual Vulkan
+        // device/feature probe must decide whether a driver is usable by ReNUT.
+        if (!adreno8xx && packageInfo.matches("(?s).*a8xx.*")) {
+            Log.w(TAG, "Experimental A8xx-labelled driver on " + detectedGpuDescription()
+                    + "; Vulkan device support must be verified before rendering.");
+        }
         String identity = gpuIdentity().toLowerCase(Locale.ROOT);
         if (identity.contains("adreno 825") && packageInfo.matches("(?s).*(adreno\\s*805|ad0805).*")) return false;
         return true;
@@ -236,7 +243,7 @@ public final class AdrenoDriverManager {
         JSONObject meta = readMeta(metaFile);
         String library = meta.optString("libraryName", "");
         if (!isSafeLibraryName(library)) throw new IOException("meta.json contém libraryName inválido.");
-        if (!isCompatible(context, meta)) throw new IOException("Driver incompatível com a GPU detectada: " + detectedGpuDescription() + ". Turnip/Freedreno só pode ser usado em GPUs Adreno; em Mali, PowerVR, Xclipse e outras GPUs, mantenha o driver Vulkan do fabricante.");
+        if (!isCompatible(context, meta)) throw new IOException("Driver incompatível com a GPU detectada: " + detectedGpuDescription() + ". Confira as famílias de GPU declaradas pelo pacote.");
         File driverSo = new File(temp, library);
         if (!driverSo.isFile()) throw new IOException("Biblioteca principal não encontrada: " + library);
         validateArm64Elf(driverSo);
