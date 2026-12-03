@@ -1,0 +1,41 @@
+name: Android APK
+on:
+  push:
+    paths:
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12'
+      - name: Download and extract source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir source
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.zip' --output source.zip
+          unzip -q source.zip -d source
+          find source -name settings.gradle
+      - name: Build APK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          PROJECT=$(find source -path '*/FIFA10Recomp-Android/android/settings.gradle' -print -quit)
+          test -n "$PROJECT"
+          gradle -p "$(dirname "$PROJECT")" --no-daemon assembleDebug
+          mkdir -p output
+          cp "$(dirname "$PROJECT")/app/build/outputs/apk/debug/app-debug.apk" output/Howitbeatui.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Howitbeatui-APK
+          path: output/Howitbeatui.apk
+          if-no-files-found: error
