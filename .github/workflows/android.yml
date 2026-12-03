@@ -34,7 +34,7 @@ jobs:
       - name: Build APK
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
-          PROJECT=$(find source \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          PROJECT=$(find source -path '*/FIFA10Recomp-Android/android/settings.gradle' -print -quit)
           test -n "$PROJECT"
           gradle -p "$(dirname "$PROJECT")" --no-daemon assembleDebug
           mkdir -p output
