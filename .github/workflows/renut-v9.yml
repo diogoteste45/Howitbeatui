@@ -122,9 +122,14 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;29.0.14206865'
+      - name: Remove unused Gradle wrappers from downloaded native dependencies
+        shell: bash
+        run: |
+          find work -type f -name gradle-wrapper.jar -print -delete
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.12'
+          cache-cleanup: never
       - name: Compile ReNUT V9 from C++ and package
         shell: bash
         run: |
