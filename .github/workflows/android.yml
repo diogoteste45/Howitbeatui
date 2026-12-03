@@ -22,6 +22,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.12'
+          cache-cleanup: never
       - name: Download and extract source
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,7 +96,25 @@ jobs:
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
           PROJECT=$(find extracted -path '*/FIFA10Recomp-Android/android/settings.gradle' -print -quit)
           test -n "$PROJECT"
-          gradle -p "$(dirname "$PROJECT")" --no-daemon assembleDebug
+          PROJECT_DIR=$(dirname "$PROJECT")
+          cp "$PROJECT" "$RUNNER_TEMP/settings.original.gradle"
+          # Retry only dependency-download failures, preserving the native fix.
+          # Use alternate Maven Central endpoints rather than repeatedly hitting a rate-limited host.
+          set -o pipefail
+          success=0
+          for endpoint in 'https://repo.maven.apache.org/maven2' 'https://repo1.maven.org/maven2' 'https://maven-central.storage-download.googleapis.com/maven2'; do
+            sed "s|mavenCentral()|maven { url = uri('$endpoint') }|g" "$RUNNER_TEMP/settings.original.gradle" > "$PROJECT"
+            echo "Building with Maven Central endpoint: $endpoint"
+            if gradle -p "$PROJECT_DIR" --no-daemon --max-workers=2 assembleDebug 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"; then
+              success=1
+              break
+            fi
+            if ! grep -Eqi '429|Too Many Requests|Could not (GET|HEAD|download|get resource)|Connection timed out|Read timed out|Could not resolve' "$RUNNER_TEMP/gradle-build.log"; then
+              exit 1
+            fi
+            sleep 15
+          done
+          test "$success" = 1
           mkdir -p output
           cp "$(dirname "$PROJECT")/app/build/outputs/apk/debug/app-debug.apk" output/Howitbeatui.apk
       - name: Verify patched native library in final APK
