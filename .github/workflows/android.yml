@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - '.github/workflows/android.yml'
+      - 'source/FIFA10Recomp-Android/android/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,6 +11,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -31,6 +33,13 @@ jobs:
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.zip' --output source.zip
           unzip -q source.zip -d source
           find source -name settings.gradle
+          ROOT=$(find source -maxdepth 1 -type d -name 'FIFA10Recomp-*' -print -quit)
+          test -n "$ROOT"
+          # The release supplies the original native prebuilts and omitted assets.
+          # The repository supplies editable Java and native source.
+          for project in FIFA10Recomp-Android rexglue-sdk renut-engine-reference; do
+            rsync -a "source/$project/" "$ROOT/$project/"
+          done
       - name: Inspect native ReNUT source and build configuration
         run: |
           mkdir -p native-report
@@ -44,21 +53,12 @@ jobs:
         with:
           name: ReNUT-native-report
           path: native-report
-      - name: Patch ReNUT ARM64 Vulkan core KHR dispatch
+      - name: Audit native dependencies
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import hashlib
-          p = next(Path('source').glob('*/FIFA10Recomp-Android/android/app/src/main/jniLibs/arm64-v8a/librexgpu-xenos-renut.so'))
-          b = bytearray(p.read_bytes())
-          assert hashlib.sha256(b).hexdigest() == 'cd23437a270f13b37190b9c670c771c808d5f8b5bbc9a8e91f54255f992e0a9d', 'Unexpected native library; refusing to patch'
-          off = 0x1f1614
-          code = bytes.fromhex('ff8300d1fe0300f909a840a9680f00b00b1d43f94b0000b50b0947f928649052c873a772e8ff00a9e90f00f9400540f9e123009160013fd6fe0742f8c0035fd6')
-          assert len(code) == 64 and b[0x1f1644:0x1f1648] == bytes.fromhex('00013fd6')
-          b[off:off+64] = code
-          p.write_bytes(b)
-          print('ReNUT getDeviceAddress patched: core dispatch first, KHR dispatch if core is null; no fabricated GPU addresses.')
-          PY
+          ROOT=$(find source -maxdepth 1 -type d -name 'FIFA10Recomp-*' -print -quit)
+          find "$ROOT" -type f \( -name 'shader_cache.cpp' -o -name 'fifa10_shader_ucode_map.h' -o -name 'present_ps.spirv.h' -o -iname '*plume*vulkan*' -o -name 'o1heap.c' \) -print
+          find "$ROOT" -type d -name plume -print
+          find "$ROOT" -type f -name '*.so' | grep -E 'renut|adrenotools|rexbase'
       - name: Build APK
         run: |
           python3 - <<'PY'
