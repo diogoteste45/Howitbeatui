@@ -27,6 +27,8 @@ public final class Diagnostics {
     private static final Object LOCK = new Object();
     private static File logFile;
     private static File phaseFile;
+    private static volatile Process nativeCapture;
+    private static volatile boolean capturingNative;
     private static volatile boolean initialized;
     private static volatile String currentPhase = "launcher";
     private static volatile int lastThermalStatus = -1, lastBatteryTempC = -1, lastCpuTempC = -1, lastGpuTempC = -1;
@@ -57,6 +59,75 @@ public final class Diagnostics {
                 exception("UNCAUGHT_THREAD_" + thread.getName(), error);
                 if (previous != null) previous.uncaughtException(thread, error);
             });
+        }
+    }
+
+    // Capture the app's own native logs while the game is alive. Android
+    // exposes only the new process's logcat after SwipeUpClean.
+    public static synchronized void startNativeCapture() {
+        if (capturingNative || logFile == null) return;
+        capturingNative = true;
+        final File first = new File(logFile.getParentFile(), "native-startup.log");
+        final File tail = new File(logFile.getParentFile(), "native-tail.log");
+        final File previous = new File(logFile.getParentFile(), "native-tail.previous.log");
+        Thread thread = new Thread(() -> {
+            Process p = null;
+            try {
+                p = new ProcessBuilder("/system/bin/logcat", "--pid=" + android.os.Process.myPid(),
+                    "-v", "threadtime", "-T", "1").redirectErrorStream(true).start();
+                nativeCapture = p;
+                previous.delete();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
+                     FileOutputStream startup = new FileOutputStream(first, false)) {
+                    long startBytes = 0;
+                    long tailBytes = 0;
+                    FileOutputStream current = new FileOutputStream(tail, false);
+                    try {
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            byte[] bytes = (line + "\n").getBytes(StandardCharsets.UTF_8);
+                            if (startBytes < 262144) {
+                                startup.write(bytes);
+                                startBytes += bytes.length;
+                            }
+                            if (tailBytes + bytes.length > 1048576) {
+                                current.close();
+                                previous.delete();
+                                tail.renameTo(previous);
+                                current = new FileOutputStream(tail, false);
+                                tailBytes = 0;
+                            }
+                            current.write(bytes);
+                            tailBytes += bytes.length;
+                        }
+                    } finally {
+                        current.close();
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Native log capture unavailable", e);
+            } finally {
+                if (p != null) p.destroy();
+                nativeCapture = null;
+                capturingNative = false;
+            }
+        }, "FIFA10-native-log");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private static void appendSavedNativeLog(StringBuilder report) {
+        if (logFile == null) return;
+        report.append("\n=== LOG NATIVO SALVO DURANTE O JOGO ===\n");
+        for (String name : new String[]{"native-startup.log", "native-tail.previous.log", "native-tail.log"}) {
+            File file = new File(logFile.getParentFile(), name);
+            if (!file.isFile()) continue;
+            try {
+                report.append("--- ").append(name).append(" ---\n");
+                report.append(new String(java.nio.file.Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+            } catch (Exception e) {
+                report.append("Falha ao ler log nativo: ").append(e).append('\n');
+            }
         }
     }
 
@@ -221,6 +292,7 @@ public final class Diagnostics {
                 report.append("Falha ao consultar historico de encerramento: ").append(Log.getStackTraceString(e)).append("\n");
             }
         } else report.append("Historico de encerramento requer Android 11 ou superior.\n");
+        appendSavedNativeLog(report);
         report.append("\n=== LOGCAT DISPONIVEL PARA ESTE APP ===\n");
         report.append("Observacao: o Android limita o acesso de apps comuns aos logs de outros processos.\n");
         Process process = null;
