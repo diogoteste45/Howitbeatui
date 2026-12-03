@@ -95,7 +95,7 @@ jobs:
         run: |
           missing=0
           for path in \
-            work/renut-v9-fontes/build-termux.sh \
+            tools/renut-v9/apply_v9_source.py \
             work/renut-native-deps/engine/app/src/renut_engine/gpu/backend/video.cpp \
             work/renut-native-deps/engine/app/src/renut_engine/display_sync.cpp \
             work/renut-native-deps/engine/app/thirdparty/plume/CMakeLists.txt \
@@ -121,7 +121,7 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;28.2.13676358'
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;29.0.14206865'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.12'
@@ -133,13 +133,61 @@ jobs:
           export FIFA_RENUT_OUT_DIR="$PWD/work/renut-native-deps/generated"
           export FIFA_RENUT_O1HEAP_DIR="$PWD/work/renut-native-deps/o1heap"
           export FIFA_RENUT_FIDELITYFX_DIR="$PWD/work/renut-native-deps/fidelityfx/include"
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
           export AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
           export CURRENT_ANDROID_SOURCE="$PWD/source/FIFA10Recomp-Android/android"
           export JOBS=2
-          bash work/renut-v9-fontes/build-termux.sh
+          test -f "$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" --version
+          python3 tools/renut-v9/apply_v9_source.py "$BASE_ROOT" "$FIFA_RENUT_SOURCE_DIR"
+          # Check the actual generated shader and packing code before CMake.
+          cat > "$RUNNER_TEMP/pixels.cpp" <<'CPP'
+          #include "fifa_resolve_pixel.h"
+          using fifa_resolve::Pack8888;
+          static_assert(Pack8888(0x563412ABu,false,false)==0xAB563412u);
+          static_assert(Pack8888(0x563412ABu,true,false)==0xAB123456u);
+          static_assert(Pack8888(0x563412ABu,false,true)==0x123456ABu);
+          static_assert(Pack8888(0x563412ABu,true,true)==0x563412ABu);
+          static_assert(Pack8888(0x000000FFu,false,false)==0xFF000000u);
+          static_assert(Pack8888(0xFFFFFFFFu,true,true)==0xFFFFFFFFu);
+          int main(){}
+          CPP
+          clang++ -std=c++20 -Wall -Wextra -Werror -I"$BASE_ROOT/rexglue-sdk/src/gpu/xenos/renut" "$RUNNER_TEMP/pixels.cpp" -o "$RUNNER_TEMP/pixels"
+          "$RUNNER_TEMP/pixels"
+          echo 'PASS: V9 8888 packing' | tee report/pixel-test.txt
+          SDK="$BASE_ROOT/rexglue-sdk"
+          APP="$BASE_ROOT/FIFA10Recomp-Android/android"
+          JNI="$APP/app/src/main/jniLibs/arm64-v8a"
+          BUILD="$BASE_ROOT/build-renut-v9-android"
+          cmake -S "$SDK" -B "$BUILD" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=Release -DREXGLUE_BUILD_TESTS=OFF -DREXGLUE_ENABLE_TRACY=OFF \
+            -DFIFA_RENUT_SOURCE_DIR="$FIFA_RENUT_SOURCE_DIR" \
+            -DFIFA_RENUT_PROJECT_ROOT="$FIFA_RENUT_PROJECT_ROOT" \
+            -DFIFA_RENUT_OUT_DIR="$FIFA_RENUT_OUT_DIR" \
+            -DFIFA_RENUT_O1HEAP_DIR="$FIFA_RENUT_O1HEAP_DIR" \
+            -DFIFA_RENUT_FIDELITYFX_DIR="$FIFA_RENUT_FIDELITYFX_DIR" \
+            -DADRENOTOOLS_SOURCE_DIR="$BASE_ROOT/FIFA10Recomp-Android/third_party/libadrenotools" 2>&1 | tee report/cmake.txt
+          cmake --build "$BUILD" --target rexgpu-xenos-renut --parallel 4 2>&1 | tee report/native-build.txt
+          LIB=$(find "$SDK/out" "$BUILD" -type f -name librexgpu-xenos-renut.so -print -quit)
+          test -s "$LIB"
+          for marker in 'V9 resolve_ok' 'V9 XE_SWAP_RESOLVED' 'V9 FIRST_INDEXED_DRAW' 'V9 FIRST_TEXTURED_DRAW'; do
+            grep -aFq "$marker" "$LIB"
+          done
+          cp "$LIB" "$JNI/librexgpu-xenos-renut.so"
+          (cd "$APP" && gradle --no-daemon --max-workers=2 -Pandroid.aapt2FromMavenOverride="$AAPT2" assembleDebug)
           mkdir -p output
-          cp "$BASE_ROOT/FIFA10Recomp-Android/android/app/build/outputs/apk/debug/app-debug.apk" output/Howitbeatui-ReNUT-V9.apk
+          APK="$APP/app/build/outputs/apk/debug/app-debug.apk"
+          python3 - "$APK" <<'PY'
+          import zipfile,sys,hashlib
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              b=z.read('lib/arm64-v8a/librexgpu-xenos-renut.so')
+              for marker in (b'V9 resolve_ok',b'V9 XE_SWAP_RESOLVED',b'V9 FIRST_INDEXED_DRAW',b'V9 FIRST_TEXTURED_DRAW'):
+                  assert marker in b, marker
+              print('Packaged V9 native library SHA256:',hashlib.sha256(b).hexdigest())
+          PY
+          cp "$APK" output/Howitbeatui-ReNUT-V9.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Howitbeatui-ReNUT-V9
