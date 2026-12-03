@@ -15,11 +15,12 @@ CALL = 0x20053c
 STUB = 0x23ccb0
 SHIFT = 0x4000
 
+PATCHES = [(CALL,STUB,'20013fd6'),(0x201fb8,0x23cd98,'740200f9'),(0x1f1644,0x23cdd4,'00013fd6')]
+
 def build_payload():
-    # Assembled from renut_dispatch.S with clang --target=aarch64-linux-gnu
-    # and ld.lld at 0x23ccb0; load_device=0x1cc014, other symbols below.
-    # Validated with llvm-objdump against the original SHA-pinned ELF.
-    return bytes.fromhex('fd7bbda9fd030091f35301a9f51300f9f30303aac90500b4280440f90abd9652ca73a772480500b40b0140b97f010a6b60000054080540f9fbffff170b1140b96b04003420013fd6e0040035750240f9f50300b4140d00d0881a42f9c80200b4e00315aac03cfe97080d00d0001d43f9c00000b5881a42f9e00315aac103001000013fd6800100b4080d00d0001d03f9e30300aa68020090047146f98000805281030010c20300300af2ff97000080520d000014080d00d008a941f9880000b4e00315aae1031faa00013fd67f0200f9c0008052e101001082030070fdf1ff97e0008012f51340f9f35341a9fd7bc3a8c0035fd6766b476574427566666572446576696365416464726573734b4852004649464131302d52454e555400566f6c6b20646576696365206469737061746368206c6f616465643a204244413d257020637573746f6d3d25700052654e555420726571756972657320656e61626c6564206275666665724465766963654164647265737320616e642056756c6b616e2064657669636520646973706174636800')
+    # V3: preserve instance dispatch except BDA, reject failed VkBuffer creation,
+    # and trace BDA calls without changing the original getter's stack frame.
+    return bytes.fromhex('fd7bbda9fd030091f35301a9f51300f9f30303aa690500b4280440f90abd9652ca73a772e80400b40b0140b97f010a6b60000054080540f9fbffff170b1140b90b04003420013fd680040035750240f9950300b4140d00d0881a42f9680200b4e00315aa6109001000013fd6c00000b5881a42f9e00315aa8109003000013fd6400100b4080d00d0001d03f9e30300aa8000805281090030c20900500df2ff97000080520d000014080d00d008a941f9880000b4e00315aae1031faa00013fd67f0200f9c0008052e1070030020a005000f2ff97e0008012f51340f9f35341a9fd7bc3a8c0035fd6880640f9680000b4740200f9c0035fd6fd7bbfa9fd030091e00314aa2bd1fe977f0200f9c0008052a1050030e2080030eef1ff97fd7bc1a8c0035fd6fd7bbda9fd030091f35301a9f51300f9f30300aaf40301aaf50308aae30300aa240840f980008052c1030030c2080050dff1ff97e00313aae10314aaa0023fd6f30300aae30300aa80008052a1020030a2080030d6f1ff97e00313aaf51340f9f35341a9fd7bc3a8c0035fd6766b4765744275666665724465766963654164647265737300766b476574427566666572446576696365416464726573734b4852004649464131302d52454e55540042444120646576696365206469737061746368207265736f6c7665643a2025702028696e7374616e6365207461626c6520707265736572766564290052654e55543a2042444120756e617661696c61626c65206f722064697361626c656400506c756d653a20566b42756666657220616c6c6f636174696f6e206661696c65643b2072657475726e696e67206e756c6c206275666665720042444120626567696e3a206465766963653d2570206275666665723d25700042444120656e643a20616464726573733d257000')
 
 def patch(original: bytes, payload: bytes) -> bytes:
     assert hashlib.sha256(original).hexdigest() == ORIGINAL_SHA, 'unexpected ReNUT input'
@@ -37,7 +38,9 @@ def patch(original: bytes, payload: bytes) -> bytes:
     out = bytearray(original[:STUB] + payload + b'\0'*(SHIFT-len(payload)) + original[STUB:])
     delta = STUB-CALL
     assert delta % 4 == 0 and -(1<<27) <= delta < (1<<27)
-    struct.pack_into('<I', out, CALL, 0x94000000 | ((delta//4)&0x3ffffff))
+    for call,target,expected in PATCHES:
+        assert original[call:call+4].hex() == expected
+        struct.pack_into('<I',out,call,0x94000000 | (((target-call)//4)&0x3ffffff))
     for i,p in enumerate(phdrs):
         if p is rx[0]:
             p[5] += len(payload); p[6] += len(payload)
@@ -64,8 +67,11 @@ def patch(original: bytes, payload: bytes) -> bytes:
 
 def verify(path):
     b = Path(path).read_bytes()
-    branch = struct.unpack_from('<I',b,CALL)[0]
-    assert branch == 0x94000000 | (((STUB-CALL)//4)&0x3ffffff), 'ReNUT call patch missing'
+    for call,target,_ in PATCHES:
+        branch = struct.unpack_from('<I',b,call)[0]
+        assert branch == 0x94000000 | (((target-call)//4)&0x3ffffff), 'ReNUT call patch missing'
+    payload = build_payload()
+    assert b[STUB:STUB+len(payload)] == payload, 'Native payload mismatch'
     phoff = struct.unpack_from('<Q',b,32)[0]
     phnum = struct.unpack_from('<H',b,56)[0]
     for i in range(phnum):
