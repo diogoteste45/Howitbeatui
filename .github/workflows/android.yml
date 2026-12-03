@@ -33,6 +33,26 @@ jobs:
           find source -name settings.gradle
       - name: Build APK
         run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = next(Path('source').glob('*/FIFA10Recomp-Android/android/app/src/main'))
+          m = p/'AndroidManifest.xml'
+          m.write_text(m.read_text().replace('sensorLandscape','portrait'))
+          j = p/'java/com/falido34/fifa10recomp'
+          m = j/'MainActivity.java'
+          s = m.read_text().replace('getString("gpu_renderer", "renut")','getString("gpu_renderer", "vulkan")')
+          s = s.replace('String savedRenderer =', 'android.content.SharedPreferences recovery = getSharedPreferences(PREFS, MODE_PRIVATE);\n        if (!recovery.getBoolean("vulkan_recovery_v1", false)) recovery.edit().putString("gpu_renderer", "vulkan").putBoolean("vulkan_recovery_v1", true).apply();\n        String savedRenderer =')
+          s = s.replace('Renut (experimental D3D)','Renut (experimental — pode fechar)').replace('Vulkan (compatibilidade)','Vulkan (recomendado)')
+          s = s.replace('root.setBackgroundColor(0xFF080D18);','root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF12334A, 0xFF080D18, 0xFF080D18}));')
+          s = s.replace('text("FIFA 10", 32','text("FIFA 10", 42').replace('root.addView(brand);','brand.setLetterSpacing(-0.04f); root.addView(brand);').replace('RECOMP  •  ANDROID ARM64','HOWITBEATUI  /  ANDROID ARM64')
+          s = s.replace('b.setTextColor(Color.WHITE);','b.setMinHeight(dp(52)); b.setTextColor(Color.WHITE);').replace('0xFF168447','0xFF087D53')
+          m.write_text(s)
+          m = j/'FifaGameActivity.java'
+          m.write_text(m.read_text().replace('gpuDriver = "renut"','gpuDriver = "vulkan"'))
+          m = j/'FifaTouchControls.java'
+          s = m.read_text().replace('paint.setColor(pressed ? 0xDD168BCE : 0x88405068);','int tint = label.equals("A") ? 0xFF48C96B : label.equals("B") ? 0xFFF05252 : label.equals("X") ? 0xFF4899F0 : label.equals("Y") ? 0xFFF3C94E : 0xFF405068;\n        paint.setColor(pressed ? tint : ((tint & 0x00FFFFFF) | 0x99000000));')
+          m.write_text(s)
+          PY
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
           PROJECT=$(find source -path '*/FIFA10Recomp-Android/android/settings.gradle' -print -quit)
           test -n "$PROJECT"
