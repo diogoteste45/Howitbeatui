@@ -896,19 +896,8 @@ bool RenutCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index_
 }
 
 bool RenutCommandProcessor::IssueCopy() {
-#if defined(__ANDROID__)
-  // Recovery guard: the Android Renut command-list/readback bridge currently
-  // crashes inside ReadRenderTargetLocked while dispatching its compute pass.
-  // Keep the guest render thread alive and preserve the normal draw/present
-  // path; do not enter the unverified CPU readback path until its command-list
-  // lifetime/ABI is fixed. This does not affect the separate Xenos Vulkan path.
-  static std::atomic<u32> skipped_android_resolves{0};
-  const u32 skipped = skipped_android_resolves.fetch_add(1, std::memory_order_relaxed) + 1;
-  if (skipped <= 8 || skipped % 120 == 0)
-    __android_log_print(ANDROID_LOG_WARN, "FIFA10-RENUT",
-        "DIAG Android resolve temporarily bypassed seq=%u; preserving game execution", skipped);
-  return true;
-#endif
+  // The target readback shader now matches the Vulkan push-constant ABI.
+  // Execute the resolve on the render thread and wait for the real result.
   // Xenos resolve packets are synchronous from the guest's point of view. Run
   // the readback after all queued draws on Renut's render thread, then return
   // only after the guest-memory write and cache invalidation have completed.
