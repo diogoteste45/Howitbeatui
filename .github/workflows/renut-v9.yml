@@ -1,0 +1,101 @@
+name: ReNUT V9 - native build
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/renut-v9.yml'
+      - 'tools/renut-v9/**'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retrieve original release and inventory native inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          mkdir -p work report
+          gh release view 0.1 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | tee report/release-assets.txt
+          gh release download 0.1 --repo "$GITHUB_REPOSITORY" --pattern 'FIFA10Recomp-Fonte-Base-Abertura.zip' --dir work
+          unzip -q work/FIFA10Recomp-Fonte-Base-Abertura.zip -d work
+          ROOT=$(find work -maxdepth 1 -type d -name 'FIFA10Recomp-*' -print -quit)
+          test -n "$ROOT"
+          echo "BASE_ROOT=$GITHUB_WORKSPACE/$ROOT" >> "$GITHUB_ENV"
+          for project in FIFA10Recomp-Android rexglue-sdk renut-engine-reference; do
+            rsync -a "source/$project/" "$ROOT/$project/"
+          done
+          # Do not apply V3-V8 binary offsets to a newly compiled native library.
+          for asset in FIFA10-ReNUT-V9-fontes.zip ReNUT-native-deps.zip; do
+            if grep -Fxq "$asset" report/release-assets.txt; then
+              gh release download 0.1 --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir work
+              unzip -q "work/$asset" -d work
+            fi
+          done
+          find work -type f \( -name 'shader_cache.cpp' -o -name 'fifa10_shader_ucode_map.h' -o -name 'target_readback_cs.spirv.h' -o -name 'present_ps.spirv.h' -o -name 'renut_effects.cpp' -o -name 'o1heap.c' \) > report/native-files.txt
+          find work -type d -name plume >> report/native-files.txt
+          cat report/native-files.txt
+      - name: Validate actual native source dependencies
+        shell: bash
+        run: |
+          missing=0
+          for path in \
+            work/renut-v9-fontes/build-termux.sh \
+            work/renut-native-deps/engine/app/src/renut_engine/gpu/backend/video.cpp \
+            work/renut-native-deps/engine/app/src/renut_engine/display_sync.cpp \
+            work/renut-native-deps/engine/app/thirdparty/plume/CMakeLists.txt \
+            work/renut-native-deps/project/src/renut_effects.cpp \
+            work/renut-native-deps/generated/shader_cache.cpp \
+            work/renut-native-deps/generated/fifa10_shader_ucode_map.h \
+            work/renut-native-deps/generated/host_shaders/target_readback_cs.spirv.h \
+            work/renut-native-deps/generated/host_shaders/present_ps.spirv.h \
+            work/renut-native-deps/o1heap/o1heap/o1heap.c \
+            work/renut-native-deps/fidelityfx/include; do
+            if [[ ! -e "$path" ]]; then
+              echo "MISSING: $path" | tee -a report/missing.txt
+              missing=1
+            fi
+          done
+          if ((missing)); then
+            echo "::error::V9 requires the complete native build inputs. Refusing to package the older ReNUT library."
+            exit 1
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;28.2.13676358'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12'
+      - name: Compile ReNUT V9 from C++ and package
+        shell: bash
+        run: |
+          export FIFA_RENUT_SOURCE_DIR="$PWD/work/renut-native-deps/engine"
+          export FIFA_RENUT_PROJECT_ROOT="$PWD/work/renut-native-deps/project"
+          export FIFA_RENUT_OUT_DIR="$PWD/work/renut-native-deps/generated"
+          export FIFA_RENUT_O1HEAP_DIR="$PWD/work/renut-native-deps/o1heap"
+          export FIFA_RENUT_FIDELITYFX_DIR="$PWD/work/renut-native-deps/fidelityfx/include"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          export AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
+          export CURRENT_ANDROID_SOURCE="$PWD/source/FIFA10Recomp-Android/android"
+          export JOBS=2
+          bash work/renut-v9-fontes/build-termux.sh
+          mkdir -p output
+          cp "$BASE_ROOT/FIFA10Recomp-Android/android/app/build/outputs/apk/debug/app-debug.apk" output/Howitbeatui-ReNUT-V9.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Howitbeatui-ReNUT-V9
+          path: output/Howitbeatui-ReNUT-V9.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: V9-native-build-report
+          path: report/
+          if-no-files-found: warn
