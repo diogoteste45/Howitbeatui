@@ -8,9 +8,9 @@ renut_create_device_checked:
     stp x19, x20, [sp, #16]
     str x21, [sp, #32]
     mov x19, x3
-    mov x20, x1
+    cbz x9, missing_feature
     // Require the BDA feature actually enabled by the existing Plume constructor.
-    ldr x8, [x20, #8]
+    ldr x8, [x1, #8]
     mov w10, #0xb5e8
     movk w10, #0x3b9e, lsl #16
 1:  cbz x8, missing_feature
@@ -30,8 +30,9 @@ renut_create_device_checked:
     ldr x8, [x20, :lo12:gdpa_slot]
     cbz x8, missing_dispatch
     mov x0, x21
-    adr x1, core_name
-    blr x8
+    bl load_device
+    adrp x8, bda_slot
+    ldr x0, [x8, :lo12:bda_slot]
     cbnz x0, have_address
     ldr x8, [x20, :lo12:gdpa_slot]
     mov x0, x21
@@ -70,8 +71,7 @@ done:
     ldp x29, x30, [sp], #48
     ret
 .size renut_create_device_checked, .-renut_create_device_checked
-core_name: .asciz "vkGetBufferDeviceAddress"
 khr_name: .asciz "vkGetBufferDeviceAddressKHR"
 log_tag: .asciz "FIFA10-RENUT"
-ok_msg: .asciz "BDA resolved on VkDevice: %p; custom driver handle=%p"
-fail_msg: .asciz "ReNUT requires enabled bufferDeviceAddress and real Vulkan device dispatch; initialization rejected"
+ok_msg: .asciz "Volk device dispatch loaded: BDA=%p custom=%p"
+fail_msg: .asciz "ReNUT requires enabled bufferDeviceAddress and Vulkan device dispatch"
