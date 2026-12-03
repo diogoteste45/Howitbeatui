@@ -4,6 +4,8 @@ on:
     paths:
       - '.github/workflows/android.yml'
       - 'source/FIFA10Recomp-Android/android/**'
+      - 'tools/patch_renut_dispatch.py'
+      - 'tools/renut_dispatch.S'
   workflow_dispatch:
 permissions:
   contents: read
@@ -60,7 +62,7 @@ jobs:
           find "$ROOT" -type f \( -name 'shader_cache.cpp' -o -name 'fifa10_shader_ucode_map.h' -o -name 'present_ps.spirv.h' -o -iname '*plume*vulkan*' -o -name 'o1heap.c' \) -print
           find "$ROOT" -type d -name plume -print
           find "$ROOT" -type f -name '*.so' | grep -E 'renut|adrenotools|rexbase'
-      - name: Repair native ReNUT device dispatch
+      - name: Repair ReNUT device dispatch and validate buffer creation (v3)
         run: |
           LIB=$(find extracted -path '*/FIFA10Recomp-Android/android/app/src/main/jniLibs/arm64-v8a/librexgpu-xenos-renut.so' -print -quit)
           test -n "$LIB"
