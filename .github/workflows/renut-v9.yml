@@ -67,7 +67,29 @@ jobs:
           else
             echo "Zandatsu checkout unavailable" | tee report/upstream-candidates.txt
           fi
-          # Candidate sources are not silently substituted: ABI/patch parity must be checked first.
+          # Explicitly stage the verified Zandatsu reference as a build candidate.
+          # Retain the FIFA-specific engine source over the MGR engine.
+          MGR="$PWD/work/zandatsu/third_party/mgr-nx-deko"
+          DEPS="$PWD/work/renut-native-deps"
+          if test -f "$MGR/app/thirdparty/plume/CMakeLists.txt"; then
+            test "$(git -C "$MGR" rev-parse HEAD)" = ba1a837d64f1c67ab709b2e817f99120710188a2
+            # Apply Zandatsu's own Android patches before importing its dependencies.
+            (cd work/zandatsu && bash tools/apply-renut-patches.sh) | tee report/zandatsu-patches.txt
+            mkdir -p "$DEPS/engine/app/thirdparty" "$DEPS/project"
+            rsync -a "$MGR/app/thirdparty/" "$DEPS/engine/app/thirdparty/"
+            rsync -a --ignore-existing "$MGR/app/src/renut_engine/" "$DEPS/engine/app/src/renut_engine/"
+            ln -sfn "$PWD/work/zandatsu/third_party" "$DEPS/project/third_party"
+            ln -sfn "$PWD/work/zandatsu/src" "$DEPS/project/src"
+            if test -d work/zandatsu/third_party/fidelityfx; then
+              mkdir -p "$DEPS/fidelityfx"
+              ln -sfn "$PWD/work/zandatsu/third_party/fidelityfx" "$DEPS/fidelityfx/include"
+            fi
+            if ! test -f "$DEPS/o1heap/o1heap/o1heap.c"; then
+              git clone --depth 1 https://github.com/pavel-kirienko/o1heap.git "$DEPS/o1heap"
+            fi
+            git -C "$DEPS/o1heap" rev-parse HEAD > report/o1heap-revision.txt
+            echo "Staged upstream dependency candidates; full native compilation and device testing still required." | tee -a report/upstream-candidates.txt
+          fi
       - name: Validate actual native source dependencies
         shell: bash
         run: |
