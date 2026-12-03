@@ -5,6 +5,7 @@ on:
       - '.github/workflows/android.yml'
       - 'source/FIFA10Recomp-Android/android/**'
       - 'tools/patch_renut_dispatch.py'
+      - 'tools/fix_renut_readback_spirv.py'
       - 'tools/renut_dispatch.S'
   workflow_dispatch:
 permissions:
@@ -67,6 +68,13 @@ jobs:
           LIB=$(find extracted -path '*/FIFA10Recomp-Android/android/app/src/main/jniLibs/arm64-v8a/librexgpu-xenos-renut.so' -print -quit)
           test -n "$LIB"
           python3 tools/patch_renut_dispatch.py "$LIB"
+          python3 tools/fix_renut_readback_spirv.py "$LIB" --export "$RUNNER_TEMP/target_readback.spv"
+          if command -v spirv-val >/dev/null; then
+            spirv-val --target-env vulkan1.1 "$RUNNER_TEMP/target_readback.spv"
+          else
+            VALIDATOR=$(find "$ANDROID_HOME/ndk" -name spirv-val -type f -print -quit 2>/dev/null || true)
+            if [ -n "$VALIDATOR" ]; then "$VALIDATOR" --target-env vulkan1.1 "$RUNNER_TEMP/target_readback.spv"; fi
+          fi
           readelf -lW "$LIB"
       - name: Build APK
         run: |
@@ -123,6 +131,7 @@ jobs:
         run: |
           unzip -p output/Howitbeatui.apk lib/arm64-v8a/librexgpu-xenos-renut.so > /tmp/packaged-renut.so
           python3 tools/patch_renut_dispatch.py /tmp/packaged-renut.so --verify
+          python3 tools/fix_renut_readback_spirv.py /tmp/packaged-renut.so --verify
       - uses: actions/upload-artifact@v4
         with:
           name: Howitbeatui-APK
