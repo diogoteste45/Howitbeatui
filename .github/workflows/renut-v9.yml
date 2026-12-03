@@ -146,6 +146,14 @@ jobs:
           test -f "$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
           "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" --version
           python3 tools/renut-v9/apply_v9_source.py "$BASE_ROOT" "$FIFA_RENUT_SOURCE_DIR"
+          # Compile the missing host interpolation shader from its actual HLSL.
+          DXC_TGZ=linux_dxc_2026_09_28.x86_x64.tar.gz
+          curl -fL --retry 4 "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2609/$DXC_TGZ" -o "$RUNNER_TEMP/dxc.tar.gz"
+          echo "96faadc7f5c282d2ffda49804beb4c3ee38127bc252b723234e3c5cdf7aa39a1  $RUNNER_TEMP/dxc.tar.gz" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/dxc"
+          tar xzf "$RUNNER_TEMP/dxc.tar.gz" -C "$RUNNER_TEMP/dxc"
+          "$RUNNER_TEMP/dxc/bin/dxc" -T ps_6_0 -E main -HV 2021 -all-resources-bound -spirv -fvk-use-dx-layout -fspv-target-env=vulkan1.2 "$FIFA_RENUT_SOURCE_DIR/app/src/renut_engine/gpu/shaders/host/frame_interp_ps.hlsl" -Fo "$RUNNER_TEMP/frame_interp.spv"
+          python3 -c 'import pathlib,sys; b=pathlib.Path(sys.argv[1]).read_bytes(); pathlib.Path(sys.argv[2]).write_text("#pragma once\n#include <cstdint>\nalignas(4) static const uint8_t g_frame_interp_ps_spirv[] = {"+",".join(map(str,b))+"};\n")' "$RUNNER_TEMP/frame_interp.spv" "$FIFA_RENUT_OUT_DIR/host_shaders/frame_interp_ps.spirv.h"
           # Check the actual generated shader and packing code before CMake.
           cat > "$RUNNER_TEMP/pixels.cpp" <<'CPP'
           #include "fifa_resolve_pixel.h"
