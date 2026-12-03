@@ -25,7 +25,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir source
-          gh release download v0.1 --repo "$GITHUB_REPOSITORY" --pattern '*.zip' --output source.zip
+          gh release list --repo "$GITHUB_REPOSITORY"
+          TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[] | select(.draft == false) | select(any(.assets[]; .name | endswith(".zip"))) | .tag_name' | head -n 1)
+          test -n "$TAG" || { echo "No published release with ZIP asset"; exit 1; }
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.zip' --output source.zip
           unzip -q source.zip -d source
           find source -name settings.gradle
       - name: Build APK
