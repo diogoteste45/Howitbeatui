@@ -38,6 +38,36 @@ jobs:
           find work -type f \( -name 'shader_cache.cpp' -o -name 'fifa10_shader_ucode_map.h' -o -name 'target_readback_cs.spirv.h' -o -name 'present_ps.spirv.h' -o -name 'renut_effects.cpp' -o -name 'o1heap.c' \) > report/native-files.txt
           find work -type d -name plume >> report/native-files.txt
           cat report/native-files.txt
+      - name: Recover original generated inputs from the existing ELF
+        shell: bash
+        run: |
+          LIB="$BASE_ROOT/FIFA10Recomp-Android/android/app/src/main/jniLibs/arm64-v8a/librexgpu-xenos-renut.so"
+          mkdir -p work/recovered-generated
+          python3 tools/renut-v9/recover_generated.py "$LIB" work/recovered-generated | tee report/generated-recovery.txt
+          # Compile the recovered typed cache on the host to check its original ABI.
+          clang++ -std=c++20 -I"$BASE_ROOT/renut-engine-reference" -c work/recovered-generated/shader_cache.cpp -o "$RUNNER_TEMP/cache.o"
+          nm -S "$RUNNER_TEMP/cache.o" | grep -E 'g_shaderCacheEntries|g_shaderVertexInputs|g_shaderLiterals|g_compressedSpirvCache' | tee report/cache-symbols.txt
+          # Original reference contains the modified engine sources; use it instead of substituting a different engine.
+          mkdir -p work/renut-native-deps/engine/app/src/renut_engine
+          rsync -a "$BASE_ROOT/renut-engine-reference/" work/renut-native-deps/engine/app/src/renut_engine/
+          mkdir -p work/renut-native-deps/generated
+          rsync -a work/recovered-generated/ work/renut-native-deps/generated/
+      - name: Recover external dependency sources from Zandatsu
+        shell: bash
+        run: |
+          # Use Zandatsu's recorded submodule revision, not an unpinned renderer fork.
+          if git clone --depth 1 https://github.com/dfdx047/Zandatsu.git work/zandatsu; then
+            git -C work/zandatsu rev-parse HEAD > report/zandatsu-revision.txt
+            git -C work/zandatsu ls-tree HEAD third_party/mgr-nx-deko >> report/zandatsu-revision.txt
+            if git -C work/zandatsu submodule update --init --recursive --depth 1 third_party/mgr-nx-deko; then
+              find work/zandatsu -name o1heap.c -o -path '*/plume/CMakeLists.txt' -o -name renut_effects.cpp -o -name XenosRecomp | tee report/upstream-candidates.txt
+            else
+              echo "Zandatsu submodule unavailable" | tee -a report/upstream-candidates.txt
+            fi
+          else
+            echo "Zandatsu checkout unavailable" | tee report/upstream-candidates.txt
+          fi
+          # Candidate sources are not silently substituted: ABI/patch parity must be checked first.
       - name: Validate actual native source dependencies
         shell: bash
         run: |
