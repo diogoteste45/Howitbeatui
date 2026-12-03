@@ -1,0 +1,3 @@
+# Howitbeatui
+
+Android build project.
