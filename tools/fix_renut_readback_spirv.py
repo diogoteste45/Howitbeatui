@@ -35,14 +35,25 @@ def repair(blob):
     assert {(a[1],a[3]) for _,_,op,a in ins if op==72 and a[0]==19 and a[2]==35} == {(i,4*i) for i in range(8)}
     # All Uniform access chains belong to this single parameter block.
     assert all(a[2]==21 for _,_,op,a in ins if op in (65,66,67,70) and a[0]==24)
+    removed = set()
     for i,n,op,a in ins:
         if op==32 and a[0] in (20,24):
             w[i+2]=9 # PushConstant storage class
         elif op==59 and a[1]==21:
             w[i+3]=9
         elif op==71 and a[0]==21:
-            # Keep exact ELF byte length; replace obsolete set/binding decorations with OpNop.
-            w[i:i+n]=[0x00010000]*n
+            removed.update(range(i,i+n))
+    # OpNop is legal inside a function block, not in the annotation section.
+    # Move padding to the first entry block after its local declarations.
+    assert len(removed)==8
+    label_index=next(k for k,(_,_,op,_) in enumerate(ins) if op==248)
+    k=label_index+1
+    while ins[k][2] in (59,245,8,317):
+        k+=1
+    insertion=ins[k][0]
+    assert not any(i>=insertion for i in removed)
+    w=[v for i,v in enumerate(w[:insertion]) if i not in removed]+[0x00010000]*len(removed)+w[insertion:]
+    assert len(w)==1328
     patched=struct.pack('<1328I',*w)
     verify(patched)
     return patched
