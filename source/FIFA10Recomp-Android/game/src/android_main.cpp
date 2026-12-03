@@ -278,6 +278,10 @@ extern "C" int SDL_main(int argc, char** argv) {
     setenv("FIFA_ADRENO_DRIVER_DIR", paths.adreno_driver_dir.data(), 1);
     setenv("FIFA_ADRENO_DRIVER_LIB", paths.adreno_driver_lib.data(), 1);
     setenv("FIFA_ADRENO_HOOK_DIR", paths.adreno_hook_dir.data(), 1);
+    // Plume/ReNUT expects the same names used by Zandatsu.
+    setenv("REX_VULKAN_DRIVER_DIR", paths.adreno_driver_dir.data(), 1);
+    setenv("REX_VULKAN_DRIVER_NAME", paths.adreno_driver_lib.data(), 1);
+    setenv("REX_NATIVE_LIB_DIR", paths.adreno_hook_dir.data(), 1);
     if (paths.adreno_tmp_dir[0]) setenv("FIFA_ADRENO_TMP_DIR", paths.adreno_tmp_dir.data(), 1);
     if (paths.adreno_redirect_dir[0]) setenv("FIFA_ADRENO_REDIRECT_DIR", paths.adreno_redirect_dir.data(), 1);
     __android_log_print(ANDROID_LOG_INFO, kTag,
@@ -288,6 +292,9 @@ extern "C" int SDL_main(int argc, char** argv) {
     unsetenv("FIFA_ADRENO_DRIVER_DIR");
     unsetenv("FIFA_ADRENO_DRIVER_LIB");
     unsetenv("FIFA_ADRENO_HOOK_DIR");
+    unsetenv("REX_VULKAN_DRIVER_DIR");
+    unsetenv("REX_VULKAN_DRIVER_NAME");
+    unsetenv("REX_NATIVE_LIB_DIR");
     unsetenv("FIFA_ADRENO_TMP_DIR");
     unsetenv("FIFA_ADRENO_REDIRECT_DIR");
     __android_log_print(ANDROID_LOG_INFO, kTag, "AdrenoTools disabled; using system Vulkan driver");
