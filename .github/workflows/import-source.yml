@@ -1,0 +1,57 @@
+name: Import source into Code
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/import-source.yml'
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract published source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[] | select(.draft == false) | select(any(.assets[]; .name | endswith(".zip"))) | .tag_name' | head -n 1)
+          test -n "$TAG"
+          gh release download "$TAG" --pattern '*.zip' --output "$RUNNER_TEMP/source.zip"
+          unzip -q "$RUNNER_TEMP/source.zip" -d "$RUNNER_TEMP/extracted"
+      - name: Copy source files, not game data or build outputs
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, shutil
+          base = Path(os.environ['RUNNER_TEMP']) / 'extracted'
+          root = next(base.glob('*/FIFA10Recomp-Android')).parent
+          allowed = {'.c','.cc','.cpp','.cxx','.h','.hh','.hpp','.hxx','.inl','.inc','.s','.asm','.java','.kt','.kts','.gradle','.cmake','.py','.sh','.xml','.json','.md','.txt','.toml','.yaml','.yml','.glsl','.vert','.frag','.comp','.hlsl','.slang','.bat','.ps1','.properties','.aidl','.def','.rc','.m','.mm','.patch','.diff','.rs'}
+          names = {'CMakeLists.txt','Makefile','LICENSE','COPYING','NOTICE','AUTHORS','README','gradlew','gradlew.bat','.gitignore','.gitattributes','.gitmodules'}
+          excluded = {'.git','.github','.gradle','.cxx','.idea','__pycache__','build','builds','out','output','obj','bin','generated','shader_cache','shader_capture','jniLibs','FIFA10Game','FIFA10UserData','FIFA10Cache','assets','secrets'}
+          count = 0
+          for folder in ('FIFA10Recomp-Android','rexglue-sdk','renut-engine-reference'):
+              start = root / folder
+              for parent, dirs, files in os.walk(start):
+                  dirs[:] = [d for d in dirs if d.lower() not in {x.lower() for x in excluded} and not d.lower().startswith(('build-','build_','cmake-build','generated_','generated-')) and not (Path(parent)/d).is_symlink()]
+                  for name in files:
+                      src = Path(parent)/name
+                      if src.is_symlink() or src.stat().st_size > 10*1024*1024: continue
+                      low = name.lower()
+                      if any(x in low for x in ('shader_cache','shader_records','ucode_map','password','secret','credential','keystore','local.properties','signing.properties')): continue
+                      if src.suffix.lower() not in allowed and name not in names and not name.upper().startswith(('LICENSE','COPYING','NOTICE')): continue
+                      if b'\x00' in src.read_bytes()[:8192]: continue
+                      dest = Path('source') / src.relative_to(root)
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      shutil.copy2(src, dest)
+                      count += 1
+          assert count > 100, f'Unexpectedly few source files: {count}'
+          print(f'Imported {count} source files')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f source/
+          git diff --cached --stat | tail -20
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Import editable Android, ReXGlue and ReNUT reference source"
+          git push origin HEAD:main
