@@ -154,6 +154,15 @@ jobs:
           tar xzf "$RUNNER_TEMP/dxc.tar.gz" -C "$RUNNER_TEMP/dxc"
           "$RUNNER_TEMP/dxc/bin/dxc" -T ps_6_0 -E main -HV 2021 -all-resources-bound -spirv -fvk-use-dx-layout -fspv-target-env=vulkan1.2 "$FIFA_RENUT_SOURCE_DIR/app/src/renut_engine/gpu/shaders/host/frame_interp_ps.hlsl" -Fo "$RUNNER_TEMP/frame_interp.spv"
           python3 -c 'import pathlib,sys; b=pathlib.Path(sys.argv[1]).read_bytes(); pathlib.Path(sys.argv[2]).write_text("#pragma once\n#include <cstdint>\nalignas(4) static const uint8_t g_frame_interp_ps_spirv[] = {"+",".join(map(str,b))+"};\n")' "$RUNNER_TEMP/frame_interp.spv" "$FIFA_RENUT_OUT_DIR/host_shaders/frame_interp_ps.spirv.h"
+          # The imported SDK uses a project-specific assert_null macro unavailable in FIFA.
+          # Preserve its null-pointer assertion using the standard C++ assertion.
+          python3 - "$FIFA_RENUT_PROJECT_ROOT/third_party/mgr-nx-deko/sdk/src/ui/immediate_drawer.cpp" <<'PY'
+          import pathlib,sys
+          p=pathlib.Path(sys.argv[1])
+          s=p.read_text()
+          assert 'assert_null(' in s
+          p.write_text('#include <cassert>\n#ifndef assert_null\n#define assert_null(x) assert((x) == nullptr)\n#endif\n'+s)
+          PY
           # Check the actual generated shader and packing code before CMake.
           cat > "$RUNNER_TEMP/pixels.cpp" <<'CPP'
           #include "fifa_resolve_pixel.h"
