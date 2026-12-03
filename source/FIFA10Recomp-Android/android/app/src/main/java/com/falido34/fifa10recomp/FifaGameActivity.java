@@ -84,8 +84,7 @@ public final class FifaGameActivity extends SDLActivity {
         String userRoot = getIntent().getStringExtra(EXTRA_USER_ROOT);
         String cacheRoot = getIntent().getStringExtra(EXTRA_CACHE_ROOT);
         boolean fps60 = getIntent().getBooleanExtra(EXTRA_FPS60, false);
-        String gpuDriver = getIntent().getStringExtra(EXTRA_GPU_DRIVER);
-        if (gpuDriver == null || gpuDriver.isEmpty()) gpuDriver = "renut";
+        String gpuDriver = "renut";
         Diagnostics.log("INFO", "Caminhos enviados ao SDL: game=" + gameRoot + " user=" + userRoot + " cache=" + cacheRoot + " modo60fps=" + fps60 + " renderer=" + gpuDriver);
         if (gameRoot == null || userRoot == null || cacheRoot == null) {
             Diagnostics.log("WARN", "Extras de caminhos ausentes; o nativo usara os caminhos padrao do app.");
