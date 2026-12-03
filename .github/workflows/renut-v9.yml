@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/renut-v9.yml'
       - 'tools/renut-v9/**'
+      - 'source/**'
 permissions:
   contents: read
 jobs:
@@ -174,7 +175,7 @@ jobs:
             -DFIFA_RENUT_O1HEAP_DIR="$FIFA_RENUT_O1HEAP_DIR" \
             -DFIFA_RENUT_FIDELITYFX_DIR="$FIFA_RENUT_FIDELITYFX_DIR" \
             -DADRENOTOOLS_SOURCE_DIR="$BASE_ROOT/FIFA10Recomp-Android/third_party/libadrenotools" 2>&1 | tee report/cmake.txt
-          cmake --build "$BUILD" --target rexgpu-xenos-renut --parallel 4 2>&1 | tee report/native-build.txt
+          cmake --build "$BUILD" --target rexgpu-xenos-renut --parallel 4 -- -k 0 2>&1 | tee report/native-build.txt
           LIB=$(find "$SDK/out" "$BUILD" -type f -name librexgpu-xenos-renut.so -print -quit)
           test -s "$LIB"
           for marker in 'V9 resolve_ok' 'V9 XE_SWAP_RESOLVED' 'V9 FIRST_INDEXED_DRAW' 'V9 FIRST_TEXTURED_DRAW'; do
