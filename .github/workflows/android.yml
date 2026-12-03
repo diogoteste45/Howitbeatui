@@ -26,14 +26,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir source
+          mkdir -p extracted
           gh release list --repo "$GITHUB_REPOSITORY"
           TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[] | select(.draft == false) | select(any(.assets[]; .name | endswith(".zip"))) | .tag_name' | head -n 1)
           test -n "$TAG" || { echo "No published release with ZIP asset"; exit 1; }
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.zip' --output source.zip
-          unzip -q source.zip -d source
-          find source -name settings.gradle
-          ROOT=$(find source -maxdepth 1 -type d -name 'FIFA10Recomp-*' -print -quit)
+          unzip -q source.zip -d extracted
+          find extracted -name settings.gradle
+          ROOT=$(find extracted -maxdepth 1 -type d -name 'FIFA10Recomp-*' -print -quit)
           test -n "$ROOT"
           # The release supplies the original native prebuilts and omitted assets.
           # The repository supplies editable Java and native source.
@@ -43,11 +43,11 @@ jobs:
       - name: Inspect native ReNUT source and build configuration
         run: |
           mkdir -p native-report
-          find source -iname '*renut*' -o -iname '*plume*' -o -iname '*upload*ring*' > native-report/paths.txt
-          grep -RInE --include='*.cpp' --include='*.h' --include='*.hpp' --include='*.cc' 'VulkanBuffer::getDeviceAddress|UploadRing::AddChunk|vkGetBufferDeviceAddress(KHR)?|bufferDeviceAddress[[:space:]]*=' source > native-report/bda.txt || true
-          find source -name CMakeLists.txt -o -name CMakePresets.json -o -name '*.gradle' -o -name '*.gradle.kts' | grep -v thirdparty > native-report/build-paths.txt
+          find extracted -iname '*renut*' -o -iname '*plume*' -o -iname '*upload*ring*' > native-report/paths.txt
+          grep -RInE --include='*.cpp' --include='*.h' --include='*.hpp' --include='*.cc' 'VulkanBuffer::getDeviceAddress|UploadRing::AddChunk|vkGetBufferDeviceAddress(KHR)?|bufferDeviceAddress[[:space:]]*=' extracted > native-report/bda.txt || true
+          find extracted -name CMakeLists.txt -o -name CMakePresets.json -o -name '*.gradle' -o -name '*.gradle.kts' | grep -v thirdparty > native-report/build-paths.txt
           cat native-report/paths.txt
-          head -100 native-report/bda.txt
+          grep -v '/thirdparty/' native-report/bda.txt | head -100 || true
           cat native-report/build-paths.txt
       - uses: actions/upload-artifact@v4
         with:
@@ -55,7 +55,7 @@ jobs:
           path: native-report
       - name: Audit native dependencies
         run: |
-          ROOT=$(find source -maxdepth 1 -type d -name 'FIFA10Recomp-*' -print -quit)
+          ROOT=$(find extracted -maxdepth 1 -type d -name 'FIFA10Recomp-*' -print -quit)
           find "$ROOT" -type f \( -name 'shader_cache.cpp' -o -name 'fifa10_shader_ucode_map.h' -o -name 'present_ps.spirv.h' -o -iname '*plume*vulkan*' -o -name 'o1heap.c' \) -print
           find "$ROOT" -type d -name plume -print
           find "$ROOT" -type f -name '*.so' | grep -E 'renut|adrenotools|rexbase'
@@ -63,7 +63,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = next(Path('source').glob('*/FIFA10Recomp-Android/android/app/src/main'))
+          p = next(Path('extracted').glob('*/FIFA10Recomp-Android/android/app/src/main'))
           m = p/'AndroidManifest.xml'
           import xml.etree.ElementTree as ET
           import re
@@ -87,7 +87,7 @@ jobs:
           m.write_text(s)
           PY
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
-          PROJECT=$(find source -path '*/FIFA10Recomp-Android/android/settings.gradle' -print -quit)
+          PROJECT=$(find extracted -path '*/FIFA10Recomp-Android/android/settings.gradle' -print -quit)
           test -n "$PROJECT"
           gradle -p "$(dirname "$PROJECT")" --no-daemon assembleDebug
           mkdir -p output
