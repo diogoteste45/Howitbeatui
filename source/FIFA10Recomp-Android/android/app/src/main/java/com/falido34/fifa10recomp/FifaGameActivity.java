@@ -36,6 +36,7 @@ public final class FifaGameActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle state) {
         Diagnostics.init(this);
+        Diagnostics.startNativeCapture();
         Diagnostics.setPhase("FifaGameActivity.onCreate: inicializando SDL3");
         Diagnostics.log("INFO", "FifaGameActivity.onCreate: iniciando SDL3");
         try {
