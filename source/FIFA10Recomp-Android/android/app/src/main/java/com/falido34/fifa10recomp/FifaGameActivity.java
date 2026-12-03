@@ -103,6 +103,29 @@ public final class FifaGameActivity extends SDLActivity {
         args.add("--adreno_hook_dir=" + getApplicationInfo().nativeLibraryDir);
         args.add("--adreno_tmp_dir=" + tmp.getAbsolutePath());
         args.add("--adreno_redirect_dir=" + redirect.getAbsolutePath());
+        // The currently packaged ARM64 game sets FIFA_ADRENO_* only.
+        // ReNUT/Plume reads REX_VULKAN_* via native getenv(). Set these
+        // in the actual process environment before SDL calls SDL_main.
+        try {
+            if (driver != null) {
+                String dir = driver.directory.getAbsolutePath() + java.io.File.separator;
+                String hooks = getApplicationInfo().nativeLibraryDir + java.io.File.separator;
+                android.system.Os.setenv("REX_VULKAN_DRIVER_DIR", dir, true);
+                android.system.Os.setenv("REX_VULKAN_DRIVER_NAME", driver.libraryName, true);
+                android.system.Os.setenv("REX_NATIVE_LIB_DIR", hooks, true);
+                Diagnostics.log("INFO", "ReNUT environment: driver=" +
+                    android.system.Os.getenv("REX_VULKAN_DRIVER_DIR") +
+                    " library=" + android.system.Os.getenv("REX_VULKAN_DRIVER_NAME") +
+                    " hooks=" + android.system.Os.getenv("REX_NATIVE_LIB_DIR"));
+            } else {
+                android.system.Os.unsetenv("REX_VULKAN_DRIVER_DIR");
+                android.system.Os.unsetenv("REX_VULKAN_DRIVER_NAME");
+                android.system.Os.unsetenv("REX_NATIVE_LIB_DIR");
+            }
+        } catch (android.system.ErrnoException e) {
+            Diagnostics.log("ERROR", "ReNUT Vulkan environment setup failed: " + e);
+            throw new IllegalStateException("Could not configure selected Vulkan driver", e);
+        }
         if (driver != null) {
             String driverDir = driver.directory.getAbsolutePath();
             if (!driverDir.endsWith(java.io.File.separator)) driverDir += java.io.File.separator;
