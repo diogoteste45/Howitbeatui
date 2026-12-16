@@ -1,0 +1,116 @@
+name: Native graphics decompilation
+on:
+  push:
+    branches: [analysis/native-libraries]
+    paths: [.github/workflows/native-graphics-analysis.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download release inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-input verified output
+          gh release download Teste --repo "$GITHUB_REPOSITORY" --dir release-input
+      - name: Verify exact graphics binaries
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile, io
+          expected = {
+              'libdxvk_d3d11.so': 'dc1e374498dc8f158fb26f9a9ad42022f73507d779dbdb696e622dc93d82ffec',
+              'libdxvk_dxgi.so': 'dca02ee95dad3baa552d40babd440ea6a95aca0948e1c1eed98879d05076ddfe',
+              'libdxvk_v8d11.so': 'e782e7d32e802d758a57dc74d1026ba3791153aa36a98d29838f8437776b0fd0',
+              'libdxvk_v8gi.so': '7d5815d7bce13d547a9d8fe418ebd858c9cf91c8cf2186a5242e2a43a5d5aa01',
+          }
+          def check(name, data):
+              name = pathlib.PurePosixPath(name).name
+              if name in expected and hashlib.sha256(data).hexdigest() == expected[name]:
+                  pathlib.Path('verified', name).write_bytes(data)
+          def scan(z, depth=0):
+              for info in z.infolist():
+                  name = pathlib.PurePosixPath(info.filename).name
+                  if name in expected and info.file_size < 32*1024*1024:
+                      check(name, z.read(info))
+                  elif depth < 2 and name.lower().endswith(('.apk','.zip')) and info.file_size < 512*1024*1024:
+                      with zipfile.ZipFile(io.BytesIO(z.read(info))) as inner:
+                          scan(inner, depth+1)
+          for p in pathlib.Path('release-input').rglob('*'):
+              if not p.is_file():
+                  continue
+              if p.name in expected:
+                  check(p.name, p.read_bytes())
+              elif zipfile.is_zipfile(p):
+                  with zipfile.ZipFile(p) as z:
+                      scan(z)
+          missing = [n for n in expected if not pathlib.Path('verified',n).is_file()]
+          if missing:
+              raise SystemExit('Missing matching release inputs: ' + ', '.join(missing))
+          PY
+      - name: Install Ghidra
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ghidra-dist
+          gh release download --repo NationalSecurityAgency/ghidra --pattern 'ghidra_*_PUBLIC_*.zip' --dir ghidra-dist
+          unzip -q ghidra-dist/*.zip -d ghidra-dist
+      - name: Generate C-like pseudocode
+        run: |
+          mkdir -p scripts projects output
+          cat > scripts/ExportPseudocode.java <<'JAVA'
+          import ghidra.app.script.GhidraScript;
+          import ghidra.app.decompiler.DecompInterface;
+          import ghidra.app.decompiler.DecompileResults;
+          import ghidra.program.model.listing.Function;
+          import java.io.PrintWriter;
+          import java.nio.file.Files;
+          import java.nio.file.Path;
+          public class ExportPseudocode extends GhidraScript {
+              public void run() throws Exception {
+                  Path out = Path.of(getScriptArgs()[0]);
+                  DecompInterface dec = new DecompInterface();
+                  if (!dec.openProgram(currentProgram)) throw new IllegalStateException("Unable to open program");
+                  int ok = 0, failed = 0;
+                  try (PrintWriter writer = new PrintWriter(Files.newBufferedWriter(out))) {
+                      for (Function f : currentProgram.getFunctionManager().getFunctions(true)) {
+                          monitor.checkCancelled();
+                          if (f.isExternal() || f.isThunk()) continue;
+                          writer.println("\n/* " + f.getName() + " @ " + f.getEntryPoint() + " */");
+                          DecompileResults r = dec.decompileFunction(f, 20, monitor);
+                          if (r.decompileCompleted() && r.getDecompiledFunction() != null) {
+                              writer.println(r.getDecompiledFunction().getC());
+                              ok++;
+                          } else {
+                              writer.println("/* Decompilation unavailable */");
+                              failed++;
+                          }
+                      }
+                      if (writer.checkError()) throw new java.io.IOException("Output write failed");
+                  } finally {
+                      dec.dispose();
+                  }
+                  println("Recovered: " + ok + "; unavailable: " + failed);
+              }
+          }
+          JAVA
+          headless=$(find "$PWD/ghidra-dist" -name analyzeHeadless -type f -print -quit)
+          test -n "$headless"
+          for f in "$PWD"/verified/*.so; do
+            n=$(basename "$f")
+            "$headless" "$PWD/projects" "$n" -import "$f" -analysisTimeoutPerFile 1200 -scriptPath "$PWD/scripts" -postScript ExportPseudocode.java "$PWD/output/$n.c" -deleteProject | tee "$PWD/output/$n.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-graphics-pseudocode
+          path: output/
+          if-no-files-found: warn
+          retention-days: 7
