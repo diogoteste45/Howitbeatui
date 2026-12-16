@@ -155,7 +155,3 @@ set(REXKERNEL_SOURCES
 
 list(TRANSFORM REXKERNEL_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
 target_sources(rexkernel-objects PRIVATE ${REXKERNEL_SOURCES})
-
-if(ANDROID)
-  target_link_libraries(rexkernel PRIVATE log)
-endif()

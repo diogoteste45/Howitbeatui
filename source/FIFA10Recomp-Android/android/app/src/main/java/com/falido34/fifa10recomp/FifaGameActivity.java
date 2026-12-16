@@ -36,7 +36,6 @@ public final class FifaGameActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle state) {
         Diagnostics.init(this);
-        Diagnostics.startNativeCapture();
         Diagnostics.setPhase("FifaGameActivity.onCreate: inicializando SDL3");
         Diagnostics.log("INFO", "FifaGameActivity.onCreate: iniciando SDL3");
         try {
@@ -85,7 +84,8 @@ public final class FifaGameActivity extends SDLActivity {
         String userRoot = getIntent().getStringExtra(EXTRA_USER_ROOT);
         String cacheRoot = getIntent().getStringExtra(EXTRA_CACHE_ROOT);
         boolean fps60 = getIntent().getBooleanExtra(EXTRA_FPS60, false);
-        String gpuDriver = "renut";
+        String gpuDriver = getIntent().getStringExtra(EXTRA_GPU_DRIVER);
+        if (gpuDriver == null || gpuDriver.isEmpty()) gpuDriver = "renut";
         Diagnostics.log("INFO", "Caminhos enviados ao SDL: game=" + gameRoot + " user=" + userRoot + " cache=" + cacheRoot + " modo60fps=" + fps60 + " renderer=" + gpuDriver);
         if (gameRoot == null || userRoot == null || cacheRoot == null) {
             Diagnostics.log("WARN", "Extras de caminhos ausentes; o nativo usara os caminhos padrao do app.");
@@ -104,29 +104,6 @@ public final class FifaGameActivity extends SDLActivity {
         args.add("--adreno_hook_dir=" + getApplicationInfo().nativeLibraryDir);
         args.add("--adreno_tmp_dir=" + tmp.getAbsolutePath());
         args.add("--adreno_redirect_dir=" + redirect.getAbsolutePath());
-        // The currently packaged ARM64 game sets FIFA_ADRENO_* only.
-        // ReNUT/Plume reads REX_VULKAN_* via native getenv(). Set these
-        // in the actual process environment before SDL calls SDL_main.
-        try {
-            if (driver != null) {
-                String dir = driver.directory.getAbsolutePath() + java.io.File.separator;
-                String hooks = getApplicationInfo().nativeLibraryDir + java.io.File.separator;
-                android.system.Os.setenv("REX_VULKAN_DRIVER_DIR", dir, true);
-                android.system.Os.setenv("REX_VULKAN_DRIVER_NAME", driver.libraryName, true);
-                android.system.Os.setenv("REX_NATIVE_LIB_DIR", hooks, true);
-                Diagnostics.log("INFO", "ReNUT environment: driver=" +
-                    android.system.Os.getenv("REX_VULKAN_DRIVER_DIR") +
-                    " library=" + android.system.Os.getenv("REX_VULKAN_DRIVER_NAME") +
-                    " hooks=" + android.system.Os.getenv("REX_NATIVE_LIB_DIR"));
-            } else {
-                android.system.Os.unsetenv("REX_VULKAN_DRIVER_DIR");
-                android.system.Os.unsetenv("REX_VULKAN_DRIVER_NAME");
-                android.system.Os.unsetenv("REX_NATIVE_LIB_DIR");
-            }
-        } catch (android.system.ErrnoException e) {
-            Diagnostics.log("ERROR", "ReNUT Vulkan environment setup failed: " + e);
-            throw new IllegalStateException("Could not configure selected Vulkan driver", e);
-        }
         if (driver != null) {
             String driverDir = driver.directory.getAbsolutePath();
             if (!driverDir.endsWith(java.io.File.separator)) driverDir += java.io.File.separator;
